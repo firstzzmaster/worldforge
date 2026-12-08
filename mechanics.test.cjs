@@ -100,3 +100,28 @@ test("armor from Ward reduces damage and a hard target changes the outcome", () 
   assert.equal(w.rolls[0].dc, 14);
   assert.equal(w.enemy, 6);
 });
+test("custom speech finds nearby speakers and preserves the full player line", () => {
+  const w = fresh(),
+    line = "I say to Mara, what are your plans?";
+  const n = F.takeTurn(w, line);
+  assert.equal(n.journal.at(-1).input, line);
+  assert.equal(n.journal.at(-1).action, "talk");
+  assert.equal(n.npcs[0].memory.at(-1), "what are your plans?");
+  assert.throws(() => F.takeTurn(w, "I tell Ellis hello"), /Ellis/);
+  assert.equal(
+    F.takeTurn(w, "I climb a fence", null, hi).journal.at(-1).action,
+    "attempt",
+  );
+});
+test("four runnable choices in exploration, combat and recovery", () => {
+  const base = fresh(),
+    fight = F.act(base, "encounter"),
+    down = { ...fight, hp: 0 };
+  for (const w of [base, fight, down]) {
+    const choices = F.suggestions(w);
+    assert.equal(choices.length, 4);
+    for (const c of choices)
+      assert.equal(F.takeTurn(w, c[0], c, hi).journal.at(-1).input, c[0]);
+  }
+  assert.equal(F.takeTurn(fight, "I duck under its arm", null, hi).hp, base.hp);
+});

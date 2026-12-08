@@ -314,6 +314,17 @@
         gap: 7px;
         margin: 16px 0;
       }
+      .turn-choices {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 6px;
+        margin: 8px 0;
+      }
+      .turn-choices button {
+        text-align: left;
+        font-size: 14px;
+        line-height: 1.25;
+      }
     </style>
   </head>
   <body>
@@ -616,6 +627,147 @@
             pragmatic: "Walk with me. We can talk while I'm " + n.job + ".",
           }[n.trait];
         }
+        function suggestions(w) {
+          const places = themes[w.theme].places;
+          if (!w.hp)
+            return [
+              ["Rest and recover", "rest"],
+              ["Check my injuries", "inspect", "health"],
+              ["Check my supplies", "inspect", "gear"],
+              ["Look around", "inspect", "scene"],
+            ];
+          if (w.enemy)
+            return [
+              ["Strike the " + themes[w.theme].enemy, "strike"],
+              w.arcane
+                ? ["Cast Ward", "ward"]
+                : w.powers === "Enabled"
+                  ? ["Use surge", "power"]
+                  : ["Size up the threat", "inspect", "threat"],
+              w.food && w.hp < w.maxHp
+                ? ["Eat a ration", "eat"]
+                : ["Check my supplies", "inspect", "gear"],
+              ["Retreat to " + places[(w.place + 2) % 3], "retreat"],
+            ];
+          const other = places
+            .map((name, i) => ["Go to " + name, "travel", i])
+            .filter((c) => c[2] !== w.place);
+          const here = w.npcs.findIndex((n) => n.place === w.place);
+          const social =
+            here < 0
+              ? other[1]
+              : [
+                  "Ask " + w.npcs[here].name + " about their plans",
+                  "talk",
+                  { who: here, topic: "What are your plans?" },
+                ];
+          return [
+            ["Search for supplies", "search"],
+            social,
+            other[0],
+            w.hp < w.maxHp
+              ? ["Rest and recover", "rest"]
+              : ["Seek an encounter", "encounter"],
+          ];
+        }
+        function takeTurn(w, line, choice, rng = die) {
+          line = String(line).trim();
+          if (!line || line.length > 180)
+            throw Error("Write a turn of 1–180 characters.");
+          const rule = choice || interpret(w, line);
+          const next = act(w, rule[1], rule[2], rng);
+          next.journal.at(-1).input = line;
+          return next;
+        }
+        function interpret(w, line) {
+          const raw = line.replace(/^(?:I\s+|I'll\s+|I will\s+)/i, "").trim();
+          const call = raw.match(
+            /^(say(?:\s+to)?|ask|tell|talk\s+(?:to|with)|speak\s+(?:to|with))\s+(.+)$/i,
+          );
+          if (call) {
+            const words = call[2].trim(),
+              explicit = /(?:\bto|\bwith|ask|tell)$/i.test(call[1]);
+            const speaker = w.npcs
+              .map((n, i) => ({ n, i }))
+              .find(({ n }) =>
+                [n.name, ...n.name.split(" ")].some(
+                  (name) =>
+                    words.toLowerCase().startsWith(name.toLowerCase()) &&
+                    !/[\w'-]/.test(words.charAt(name.length) || " "),
+                ),
+              );
+            let who = speaker?.i,
+              topic = words;
+            if (speaker) {
+              if (speaker.n.place !== w.place)
+                throw Error(
+                  speaker.n.name +
+                    " is at " +
+                    themes[w.theme].places[speaker.n.place] +
+                    ".",
+                );
+              const name = [speaker.n.name, ...speaker.n.name.split(" ")].find(
+                (n) => words.toLowerCase().startsWith(n.toLowerCase()),
+              );
+              topic = words
+                .slice(name.length)
+                .replace(/^[\s,:;—"'“”]+|["'“”]+$/g, "")
+                .replace(/^about\s+/i, "");
+            } else {
+              const locals = w.npcs
+                .map((n, i) => ({ n, i }))
+                .filter((x) => x.n.place === w.place);
+              if (explicit || locals.length !== 1)
+                throw Error(
+                  locals.length
+                    ? "Who are you speaking to? Nearby: " +
+                        locals.map((x) => x.n.name).join(", ") +
+                        "."
+                    : "Nobody is within speaking distance.",
+                );
+              who = locals[0].i;
+            }
+            return [line, "talk", { who, topic: topic || "the road" }];
+          }
+          const move = raw.match(
+            /^(?:go|travel|walk|head|run|move)\s+to\s+(?:the\s+)?(.+?)[.!]?$/i,
+          );
+          if (move) {
+            const p = themes[w.theme].places.findIndex(
+              (x) => x.toLowerCase() === move[1].toLowerCase(),
+            );
+            if (p < 0)
+              throw Error(
+                "Known destinations: " +
+                  themes[w.theme].places.join(", ") +
+                  ".",
+              );
+            return [line, "travel", p];
+          }
+          const exact = suggestions(w).find(
+            (c) => c[0].toLowerCase() === raw.toLowerCase(),
+          );
+          if (exact) return exact;
+          const actions = [
+            [/^(?:rest|recover|sleep)\b/i, "rest"],
+            [/^(?:attack|strike|hit|swing)\b/i, "strike"],
+            [/^(?:retreat|flee|run away)\b/i, "retreat"],
+            [/^(?:eat|use a ration)\b/i, "eat"],
+            [/^(?:cast ward)\b/i, "ward"],
+            [/^(?:use surge)\b/i, "power"],
+            [/^(?:seek|start) (?:an? )?(?:fight|encounter)\b/i, "encounter"],
+            [
+              /^(?:search|scavenge|forage)(?: for supplies| the area)?[.!]?$/i,
+              "search",
+            ],
+            [/^craft supplies\b/i, "craft"],
+          ];
+          return [
+            line,
+            actions.find(([re]) => re.test(raw))?.[1] || "attempt",
+            line,
+          ];
+        }
         function act(current, action, arg = "", rng = die) {
           const w = structuredClone(current),
             tpl = themes[w.theme];
@@ -626,7 +778,12 @@
             bonus = w.level + (w.role === "Hero" ? 2 : 0);
           const roll = (label, n, b = 0, target = null) =>
             dice(w, label, n, b, target, rng);
-          if (w.hp === 0 && action !== "rest" && action !== "roll")
+          if (
+            w.hp === 0 &&
+            action !== "rest" &&
+            action !== "roll" &&
+            action !== "inspect"
+          )
             throw Error("Rest to recover before continuing.");
           if (
             w.enemy &&
@@ -635,6 +792,42 @@
           )
             throw Error("Resolve the encounter or retreat first.");
           switch (action) {
+            case "inspect": {
+              minutes = 0;
+              const nearby = w.npcs
+                .filter((n) => n.place === w.place)
+                .map((n) => n.name + " is " + n.job + ".")
+                .join(" ");
+              result = {
+                health:
+                  "You have " +
+                  w.hp +
+                  " of " +
+                  w.maxHp +
+                  " health. Resting restores health over two hours.",
+                gear:
+                  "You carry " +
+                  w.food +
+                  " rations and " +
+                  w.scrap +
+                  " salvage.",
+                threat:
+                  "The " +
+                  tpl.enemy +
+                  " has " +
+                  w.enemy +
+                  " health. A strike risks a counterattack. You can retreat to " +
+                  tpl.places[(w.place + 2) % 3] +
+                  ".",
+                scene:
+                  "You are at " +
+                  tpl.places[w.place] +
+                  ". " +
+                  (nearby || "Nobody is nearby."),
+              }[arg];
+              if (!result) throw Error("Choose what to inspect.");
+              break;
+            }
             case "roll": {
               const n = Number(arg);
               if (![4, 6, 8, 10, 12, 20, 100].includes(n))
@@ -644,8 +837,6 @@
               break;
             }
             case "attempt": {
-              if (w.enemy)
-                throw Error("Resolve the encounter or retreat first.");
               const task = String(arg).trim().slice(0, 180);
               if (!task) throw Error("Describe your action.");
               const relevant = {
@@ -657,6 +848,29 @@
               const ok =
                 roll("Attempt · " + task, 20, bonus + (relevant ? 2 : 0), dc) >=
                 dc;
+              if (w.enemy) {
+                minutes = 5;
+                if (ok) {
+                  xp = 1;
+                  result =
+                    "You find an opening and avoid the counterattack. The " +
+                    tpl.enemy +
+                    " is still in your way.";
+                } else {
+                  const harm = roll(
+                    "Counterattack damage",
+                    w.realism === "Grounded" ? 6 : 4,
+                  );
+                  w.hp = Math.max(0, w.hp - harm);
+                  result =
+                    "The " +
+                    tpl.enemy +
+                    " catches you mid-move. You take " +
+                    harm +
+                    " damage.";
+                }
+                break;
+              }
               xp = ok ? 1 : 0;
               minutes = 15;
               result =
@@ -809,7 +1023,12 @@
               const topic = String(arg.topic || "the road")
                 .trim()
                 .slice(0, 160);
-              result = n.name + " · “" + talk(n, topic) + "”";
+              const gesture = {
+                guarded: "checks the path before answering",
+                curious: "leans closer to hear you",
+                pragmatic: "pauses just long enough to answer",
+              }[n.trait];
+              result = n.name + " " + gesture + ". “" + talk(n, topic) + "”";
               n.memory.push(topic);
               n.trust = Math.min(10, n.trust + 1);
               break;
@@ -844,7 +1063,7 @@
                 ? String(arg).trim().slice(0, 180)
                 : "";
           const extra = input ? { input } : {};
-          if (minutes && action !== "talk") {
+          if (minutes) {
             const movement = w.npcs.filter(
               (n, i) => n.place !== current.npcs[i].place,
             );
@@ -889,7 +1108,16 @@
           record(w, action, result, extra);
           return w;
         }
-        return { act, newWorld, infer, themes, options, stamp };
+        return {
+          act,
+          takeTurn,
+          suggestions,
+          newWorld,
+          infer,
+          themes,
+          options,
+          stamp,
+        };
       })();
     </script>
     <script id="ui">
@@ -992,6 +1220,7 @@
           num(w.enemy, 0, 6) &&
           num(w.place, 0, 2) &&
           typeof w.arcane === "boolean" &&
+          (w.dmNotes === undefined || rows(w.dmNotes, (n) => str(n, 500))) &&
           rows(
             w.npcs,
             (n) =>
@@ -1189,22 +1418,6 @@
             const player = e.input
               ? bubble("player", "You", e.input, e.time)
               : "";
-            if (e.action === "talk") {
-              const npc = w.npcs.find(
-                (n) =>
-                  e.text.startsWith(n.name + " · “") && e.text.endsWith("”"),
-              );
-              if (npc)
-                return (
-                  player +
-                  bubble(
-                    "person",
-                    npc.name,
-                    e.text.slice(npc.name.length + 4, -1),
-                    e.time,
-                  )
-                );
-            }
             const arrival = e.action === "Arrival";
             const location = e.place ?? (arrival ? 0 : undefined);
             const scenery =
@@ -1236,55 +1449,16 @@
           place = t.places[w.place];
         let body = "";
         if (tab === "Scene") {
-          const here = w.npcs
-            .map((n, i) => ({ ...n, i }))
-            .filter((n) => n.place === w.place);
-          const normal =
-            btn("Search area", "act", "search", true) +
-            btn("Seek encounter", "act", "encounter") +
-            btn("Rest · 2 hr", "act", "rest");
-          const fight =
-            btn("Strike", "act", "strike", true) +
-            (w.arcane ? btn("Cast Ward", "act", "ward") : "") +
-            (w.powers === "Enabled" ? btn("Use surge", "act", "power") : "") +
-            btn("Retreat", "act", "retreat");
           body =
             '<section class="thread" aria-label="Scene conversation" tabindex="0">' +
             transcript(w) +
-            "</section>";
-          if (w.hp > 0 && !w.enemy) {
-            body +=
-              '<form class="composer" id="compose"><label>Address<select name="who"><option value="dm">Dungeon Master · attempt an action</option>' +
-              here
-                .map(
-                  (n) =>
-                    '<option value="' +
-                    n.i +
-                    '">Talk to ' +
-                    esc(n.name) +
-                    "</option>",
-                )
-                .join("") +
-              '</select></label><div class="compose-row"><textarea name="line" required rows="1" maxlength="180" aria-label="Your message" placeholder="What do you do or say?"></textarea><button class="primary">Send</button></div></form>';
-            body +=
-              '<details><summary>Actions and travel</summary><div class="actions">' +
-              normal +
-              t.places
-                .map((p, i) =>
-                  i === w.place ? "" : btn(p + " · 30 min", "travel", i),
-                )
-                .join("") +
-              "</div></details>";
-          } else {
-            body += card(
-              w.hp === 0 ? "Recovery" : t.enemy + " · " + w.enemy + " HP",
-              '<div class="actions">' +
-                (w.hp === 0
-                  ? btn("Recover · 2 hr", "act", "rest", true)
-                  : fight) +
-                "</div>",
-            );
-          }
+            "</section>" +
+            '<div class="turn-choices" role="group" aria-label="Suggested turns">' +
+            Forge.suggestions(w)
+              .map((c, i) => btn(c[0], "choice", i))
+              .join("") +
+            "</div>" +
+            '<form class="composer" id="compose"><div class="compose-row"><textarea name="line" required rows="1" maxlength="180" aria-label="Your turn" placeholder="Do something else, or say something…"></textarea><button class="primary">Send</button></div></form>';
         } else if (tab === "Character") {
           body =
             card(
@@ -1430,9 +1604,17 @@
                 w.difficulty +
                 " difficulty<br>Magic · " +
                 w.magic +
+                "<br>Places · " +
+                t.places.map(esc).join(", ") +
                 "<br>Superpowers · " +
                 w.powers +
                 "</p>",
+            ) +
+            card(
+              "Tell the DM",
+              "<p>Keep an out-of-character note for this world. Notes do not advance time.</p>" +
+                (w.dmNotes || []).map((n) => "<p>" + esc(n) + "</p>").join("") +
+                '<form id="dm-note"><label>Note for the DM<textarea name="message" maxlength="500" required rows="2"></textarea></label><button>Save note</button></form>',
             ) +
             card(
               "Save file",
@@ -1513,6 +1695,11 @@
               render();
               window.scrollTo(0, 0);
               break;
+            case "choice": {
+              const choice = Forge.suggestions(active)[Number(v)];
+              commit(Forge.takeTurn(active, choice[0], choice));
+              break;
+            }
             case "act":
               commit(Forge.act(active, v));
               if (tab !== "Scene") note(active.journal.at(-1).text);
@@ -1558,25 +1745,12 @@
             tab = "Scene";
             commit(Forge.newWorld(draft.prompt, draft.bio, values), true);
           } else if (f.id === "compose") {
-            const line = values.line.trim();
-            if (!line) throw Error("Write an action or a message first.");
-            const target = values.who;
-            if (target !== "dm" && line.length > 160)
-              throw Error("Keep spoken messages to 160 characters.");
-            commit(
-              target === "dm"
-                ? Forge.act(active, "attempt", line)
-                : Forge.act(active, "talk", {
-                    who: Number(target),
-                    topic: line,
-                  }),
-            );
-            const channel = app.querySelector('[name="who"]');
-            if (
-              channel &&
-              Array.from(channel.options).some((o) => o.value === target)
-            )
-              channel.value = target;
+            commit(Forge.takeTurn(active, values.line));
+          } else if (f.id === "dm-note") {
+            const msg = values.message.trim();
+            if (!msg) throw Error("Write a note first.");
+            commit({ ...active, dmNotes: [...(active.dmNotes || []), msg] });
+            note("DM note saved for this world.");
           }
         });
       });
