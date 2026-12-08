@@ -223,6 +223,97 @@
         width: 100%;
         height: 8px;
       }
+
+      #app.play {
+        padding-bottom: calc(92px + env(safe-area-inset-bottom));
+      }
+      .dock {
+        position: fixed;
+        z-index: 5;
+        inset: auto 0 0;
+        background: #1b241e;
+        border-top: 1px solid var(--line);
+        padding: 6px max(12px, calc((100vw - 800px) / 2))
+          calc(6px + env(safe-area-inset-bottom));
+        margin: 0;
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 4px;
+      }
+      .dock button {
+        border: 0;
+        background: transparent;
+        color: var(--dim);
+        border-radius: 8px;
+      }
+      .dock button[aria-current="page"] {
+        background: #304033;
+        color: #e2efd6;
+        font-weight: 700;
+      }
+      .scene-title {
+        margin: 18px 0 4px;
+        font-size: clamp(26px, 5vw, 38px);
+      }
+      .thread {
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        height: clamp(210px, 48dvh, 560px);
+        padding: 10px 6px 10px 0;
+        margin: 12px 0;
+        scrollbar-color: var(--line) transparent;
+      }
+      .message {
+        width: fit-content;
+        max-width: 94%;
+        margin: 0 0 12px;
+        padding: 11px 14px;
+        border: 1px solid var(--line);
+        border-radius: 14px 14px 14px 3px;
+        background: var(--panel);
+      }
+      .message p {
+        margin: 5px 0 0;
+        white-space: pre-line;
+      }
+      .message.player {
+        background: #2b3b30;
+        margin-left: auto;
+        border-radius: 14px 14px 3px 14px;
+      }
+      .message.person {
+        background: #2b2621;
+        border-color: #514537;
+      }
+      .message.player small {
+        color: var(--green);
+      }
+      .composer {
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        background: var(--panel);
+        padding: 10px;
+      }
+      .composer select,
+      .composer textarea {
+        width: 100%;
+        font-size: 16px;
+      }
+      .compose-row {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        align-items: end;
+        gap: 8px;
+      }
+      .compose-row textarea {
+        min-height: 48px;
+      }
+      .world-menu {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 7px;
+        margin: 16px 0;
+      }
     </style>
   </head>
   <body>
@@ -487,8 +578,14 @@
             }
           });
         }
-        function record(w, action, text) {
-          w.journal.push({ time: w.time, action, text });
+        function record(w, action, text, extra = {}) {
+          w.journal.push({
+            time: w.time,
+            action,
+            text,
+            place: w.place,
+            ...extra,
+          });
         }
         function dice(w, label, n, bonus, dc, rng) {
           const face = rng(n),
@@ -738,7 +835,58 @@
             )
               result += " " + witness.name + " is " + witness.job + ".";
           }
-          record(w, action, result);
+          const input =
+            action === "talk"
+              ? String(arg.topic || "the road")
+                  .trim()
+                  .slice(0, 160)
+              : action === "attempt"
+                ? String(arg).trim().slice(0, 180)
+                : "";
+          const extra = input ? { input } : {};
+          if (minutes && action !== "talk") {
+            const movement = w.npcs.filter(
+              (n, i) => n.place !== current.npcs[i].place,
+            );
+            const changes = movement.filter(
+              (n) =>
+                n.place === w.place ||
+                current.npcs[w.npcs.indexOf(n)].place === w.place,
+            );
+            const detail = changes.map((n) =>
+              n.place === w.place
+                ? n.name + " comes into view, " + n.job + "."
+                : n.name + " heads toward " + tpl.places[n.place] + ".",
+            );
+            if (
+              !detail.length &&
+              ["attempt", "rest", "search"].includes(action)
+            ) {
+              const nearby = w.npcs.filter((n) => n.place === w.place);
+              if (nearby.length) {
+                const n = nearby[w.journal.length % nearby.length];
+                detail.push(
+                  n.name +
+                    " is still " +
+                    n.job +
+                    ". " +
+                    {
+                      guarded: "Their eyes keep returning to the way in.",
+                      curious: "Every unfamiliar sound draws a glance.",
+                      pragmatic:
+                        "They work steadily through the interruptions.",
+                    }[n.trait],
+                );
+              } else
+                detail.push(
+                  "For the moment you have " +
+                    tpl.places[w.place] +
+                    " to yourself.",
+                );
+            }
+            if (detail.length) extra.detail = detail.join(" ");
+          }
+          record(w, action, result, extra);
           return w;
         }
         return { act, newWorld, infer, themes, options, stamp };
@@ -862,7 +1010,14 @@
           w.npcs.length === 3 &&
           rows(
             w.journal,
-            (e) => e && num(e.time) && str(e.action) && str(e.text),
+            (e) =>
+              e &&
+              num(e.time) &&
+              str(e.action) &&
+              str(e.text) &&
+              (e.detail === undefined || str(e.detail)) &&
+              (e.input === undefined || str(e.input, 180)) &&
+              (e.place === undefined || num(e.place, 0, 2)),
           ) &&
           w.journal.length > 0 &&
           rows(
@@ -993,11 +1148,92 @@
           )
           .join("");
       }
+      const landscapes = {
+        fantasy: [
+          "Rain beads on the iron straps of the gate. Beyond the arch, wagon ruts cut two black lines through the reeds.",
+          "Strips of dyed linen hang between the stalls. Under the boards, water knocks softly against the pilings.",
+          "The stair winds up through a split in the stone. A draft from somewhere above carries the smell of cold ash.",
+        ],
+        survival: [
+          "A route map hangs crooked beside the silent radio. Someone has circled the last working repeater in pencil.",
+          "Rows of stripped cars make narrow aisles. Loose glass crunches underfoot, loud enough to carry across the yard.",
+          "Two fences stand a few steps apart. In the gap, a paper wristband catches on the wire and flutters.",
+        ],
+        hero: [
+          "A bank of dark monitors reflects the street below. One green signal pulses on the dispatch board.",
+          "Overhead trains send a tremor through the tiled floor. Faces turn toward the platform each time the rails begin to hum.",
+          "Red warning lamps mark the climb. Between flashes, you can see whole blocks of the district laid out below.",
+        ],
+        frontier: [
+          "Travelers have scratched their initials into the doorframe. The newest marks still show pale wood.",
+          "Voices carry across a courtyard lined with narrow counters. Handwritten prices curl away from their pins.",
+          "The last marker leans toward open ground. Beyond it, the path thins until there is only a change in the color of the earth.",
+        ],
+      };
+      function bubble(kind, speaker, text, time) {
+        return (
+          '<article class="message ' +
+          kind +
+          '"><small>' +
+          esc(speaker) +
+          " · " +
+          Forge.stamp(time) +
+          "</small><p>" +
+          esc(text) +
+          "</p></article>"
+        );
+      }
+      function transcript(w) {
+        return w.journal
+          .map((e) => {
+            const player = e.input
+              ? bubble("player", "You", e.input, e.time)
+              : "";
+            if (e.action === "talk") {
+              const npc = w.npcs.find(
+                (n) =>
+                  e.text.startsWith(n.name + " · “") && e.text.endsWith("”"),
+              );
+              if (npc)
+                return (
+                  player +
+                  bubble(
+                    "person",
+                    npc.name,
+                    e.text.slice(npc.name.length + 4, -1),
+                    e.time,
+                  )
+                );
+            }
+            const arrival = e.action === "Arrival";
+            const location = e.place ?? (arrival ? 0 : undefined);
+            const scenery =
+              (arrival || e.action === "travel" || e.action === "retreat") &&
+              location !== undefined
+                ? landscapes[w.theme][location]
+                : "";
+            const outcome =
+              e.action === "attempt" &&
+              e.input &&
+              e.text.startsWith("You try to " + e.input + ". ")
+                ? e.text.slice(("You try to " + e.input + ". ").length)
+                : e.text;
+            return (
+              player +
+              bubble(
+                "dm",
+                "Dungeon Master",
+                [outcome, scenery, e.detail].filter(Boolean).join("\n\n"),
+                e.time,
+              )
+            );
+          })
+          .join("");
+      }
       function renderPlay() {
         const w = active,
           t = Forge.themes[w.theme],
-          place = t.places[w.place],
-          last = w.journal.at(-1);
+          place = t.places[w.place];
         let body = "";
         if (tab === "Scene") {
           const here = w.npcs
@@ -1013,56 +1249,41 @@
             (w.powers === "Enabled" ? btn("Use surge", "act", "power") : "") +
             btn("Retreat", "act", "retreat");
           body =
-            '<section class="card scene"><small>' +
-            Forge.stamp(last.time) +
-            "</small><h2>" +
-            esc(place) +
-            "</h2><p>" +
-            esc(last.text) +
-            "</p>" +
-            (w.enemy
-              ? '<p class="facts">' + esc(t.enemy) + " · " + w.enemy + " HP</p>"
-              : "") +
-            '<div class="actions">' +
-            (w.hp === 0
-              ? btn("Recover · 2 hr", "act", "rest", true)
-              : w.enemy
-                ? fight
-                : normal) +
-            "</div></section>";
-          if (!w.enemy && w.hp > 0) {
+            '<section class="thread" aria-label="Scene conversation" tabindex="0">' +
+            transcript(w) +
+            "</section>";
+          if (w.hp > 0 && !w.enemy) {
             body +=
-              card(
-                "Try an action",
-                '<form id="attempt"><label>What do you try?<input name="task" required maxlength="180" placeholder="Repair the gate latch"></label><button>Attempt · 15 min</button></form>',
-              ) +
-              card(
-                "Nearby",
-                here.length
-                  ? here
-                      .map(
-                        (n) =>
-                          '<form class="talk" data-who="' +
-                          n.i +
-                          '"><h3>' +
-                          esc(n.name) +
-                          '</h3><p class="muted">' +
-                          esc(n.job) +
-                          '</p><label>Conversation topic<input maxlength="160" name="topic" placeholder="Ask about their goal or friends"></label><button>Talk</button></form>',
-                      )
-                      .join("")
-                  : "<p>No one is here at this hour.</p>",
-              ) +
-              card(
-                "Travel",
-                '<div class="actions">' +
-                  t.places
-                    .map((p, i) =>
-                      i === w.place ? "" : btn(p + " · 30 min", "travel", i),
-                    )
-                    .join("") +
-                  "</div>",
-              );
+              '<form class="composer" id="compose"><label>Address<select name="who"><option value="dm">Dungeon Master · attempt an action</option>' +
+              here
+                .map(
+                  (n) =>
+                    '<option value="' +
+                    n.i +
+                    '">Talk to ' +
+                    esc(n.name) +
+                    "</option>",
+                )
+                .join("") +
+              '</select></label><div class="compose-row"><textarea name="line" required rows="1" maxlength="180" aria-label="Your message" placeholder="What do you do or say?"></textarea><button class="primary">Send</button></div></form>';
+            body +=
+              '<details><summary>Actions and travel</summary><div class="actions">' +
+              normal +
+              t.places
+                .map((p, i) =>
+                  i === w.place ? "" : btn(p + " · 30 min", "travel", i),
+                )
+                .join("") +
+              "</div></details>";
+          } else {
+            body += card(
+              w.hp === 0 ? "Recovery" : t.enemy + " · " + w.enemy + " HP",
+              '<div class="actions">' +
+                (w.hp === 0
+                  ? btn("Recover · 2 hr", "act", "rest", true)
+                  : fight) +
+                "</div>",
+            );
           }
         } else if (tab === "Character") {
           body =
@@ -1192,6 +1413,11 @@
             );
         } else {
           body =
+            '<div class="world-menu">' +
+            ["Character", "People", "Journal", "Dice"]
+              .map((v) => btn(v, "tab", v))
+              .join("") +
+            "</div>" +
             card(
               "World information",
               "<p>" +
@@ -1215,7 +1441,9 @@
             );
         }
         app.innerHTML =
-          intro(w.genre, w.title) +
+          (tab === "Scene"
+            ? '<h1 class="scene-title">' + esc(w.title) + "</h1>"
+            : intro(w.genre, tab)) +
           '<div class="facts">' +
           Forge.stamp(w.time) +
           " · " +
@@ -1224,19 +1452,28 @@
           w.hp +
           "/" +
           w.maxHp +
-          '</div><nav aria-label="World views">' +
-          ["Scene", "Character", "People", "Journal", "Dice", "World"]
+          "</div>" +
+          body +
+          '<nav class="dock" aria-label="World views">' +
+          ["Character", "Scene", "World"]
             .map((v) =>
               btn(v, "tab", v).replace(
                 'type="button"',
-                'type="button" aria-current="' + (v === tab) + '"',
+                'type="button" aria-current="' +
+                  (v ===
+                  (["People", "Journal", "Dice"].includes(tab) ? "World" : tab)
+                    ? "page"
+                    : "false") +
+                  '"',
               ),
             )
             .join("") +
-          "</nav>" +
-          body;
+          "</nav>";
+        const thread = app.querySelector(".thread");
+        if (thread) thread.scrollTop = thread.scrollHeight;
       }
       function render() {
+        app.classList.toggle("play", page === "play");
         if (page === "atlas") atlas();
         else if (page === "create") create();
         else if (page === "review") review();
@@ -1274,6 +1511,7 @@
             case "tab":
               tab = v;
               render();
+              window.scrollTo(0, 0);
               break;
             case "act":
               commit(Forge.act(active, v));
@@ -1319,15 +1557,27 @@
           } else if (f.id === "confirm") {
             tab = "Scene";
             commit(Forge.newWorld(draft.prompt, draft.bio, values), true);
-          } else if (f.id === "attempt")
-            commit(Forge.act(active, "attempt", values.task));
-          else
+          } else if (f.id === "compose") {
+            const line = values.line.trim();
+            if (!line) throw Error("Write an action or a message first.");
+            const target = values.who;
+            if (target !== "dm" && line.length > 160)
+              throw Error("Keep spoken messages to 160 characters.");
             commit(
-              Forge.act(active, "talk", {
-                who: Number(f.dataset.who),
-                topic: values.topic,
-              }),
+              target === "dm"
+                ? Forge.act(active, "attempt", line)
+                : Forge.act(active, "talk", {
+                    who: Number(target),
+                    topic: line,
+                  }),
             );
+            const channel = app.querySelector('[name="who"]');
+            if (
+              channel &&
+              Array.from(channel.options).some((o) => o.value === target)
+            )
+              channel.value = target;
+          }
         });
       });
       document.querySelector("#upload").onchange = async (e) => {
