@@ -1,0 +1,1356 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#131815" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'"
+    />
+    <title>Worldforge · World atlas</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --bg: #131815;
+        --panel: #1c241f;
+        --ink: #f0eddf;
+        --dim: #b2bbae;
+        --line: #39463b;
+        --gold: #e5be83;
+        --green: #c3d8ae;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font:
+          16px/1.55 system-ui,
+          sans-serif;
+      }
+      .wrap {
+        max-width: 840px;
+        padding: 0 20px 60px;
+        margin: auto;
+      }
+      header {
+        border-bottom: 1px solid var(--line);
+      }
+      header .wrap {
+        padding-block: 14px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+      }
+      strong.logo {
+        font: small-caps bold 27px Georgia;
+        letter-spacing: 0.025em;
+      }
+      .sigil {
+        color: var(--gold);
+        margin-right: 7px;
+      }
+      h1,
+      h2,
+      h3 {
+        font-family: Georgia, serif;
+        font-weight: normal;
+        line-height: 1.1;
+      }
+      h1 {
+        font-size: clamp(36px, 7vw, 60px);
+        margin: 10px 0 17px;
+      }
+      h2 {
+        font-size: 28px;
+        margin: 0 0 12px;
+      }
+      h3 {
+        font-size: 22px;
+        margin: 0 0 8px;
+      }
+      p {
+        margin: 8px 0 14px;
+      }
+      .intro {
+        padding: 32px 0 14px;
+      }
+      .eyebrow,
+      small {
+        color: var(--gold);
+        font:
+          600 11px/1.5 ui-monospace,
+          monospace;
+        text-transform: uppercase;
+        letter-spacing: 0.13em;
+      }
+      .muted,
+      label {
+        color: var(--dim);
+      }
+      section.card,
+      form.card,
+      article.card {
+        padding: 20px;
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        margin: 12px 0;
+      }
+      .scene {
+        border-left: 3px solid var(--gold) !important;
+      }
+      .row,
+      .actions,
+      nav {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+        align-items: center;
+      }
+      .between {
+        justify-content: space-between;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 235px), 1fr));
+        gap: 10px;
+      }
+      .grid > * {
+        min-width: 0;
+      }
+      button,
+      select,
+      input,
+      textarea {
+        font: inherit;
+        color: var(--ink);
+        background: #151c17;
+        border: 1px solid #4a594c;
+        border-radius: 7px;
+        padding: 10px 13px;
+        min-height: 44px;
+      }
+      button {
+        cursor: pointer;
+      }
+      button:hover,
+      button[aria-current="true"] {
+        border-color: var(--gold);
+        color: var(--gold);
+      }
+      button.primary {
+        background: var(--green);
+        border-color: var(--green);
+        color: #182119;
+        font-weight: 650;
+      }
+      label {
+        display: block;
+        margin: 8px 0;
+        font-size: 14px;
+      }
+      label input,
+      label select,
+      label textarea {
+        display: block;
+        width: 100%;
+        margin-top: 5px;
+      }
+      textarea {
+        resize: vertical;
+      }
+      summary {
+        padding: 11px 0;
+        cursor: pointer;
+        color: var(--green);
+      }
+      nav {
+        border-bottom: 1px solid var(--line);
+        padding-bottom: 14px;
+        margin: 12px 0 18px;
+      }
+      nav button {
+        font-size: 14px;
+      }
+      .facts {
+        color: var(--green);
+        font:
+          14px/1.7 ui-monospace,
+          monospace;
+      }
+      .log {
+        padding: 12px 0;
+        border-bottom: 1px solid var(--line);
+      }
+      .log:last-child {
+        border: 0;
+      }
+      .log p:last-child {
+        margin-bottom: 0;
+      }
+      .status {
+        max-width: 800px;
+        margin: auto;
+        color: var(--gold);
+        padding: 0 20px;
+      }
+      .status:not(:empty) {
+        padding-block: 10px;
+      }
+      main {
+        overflow-wrap: anywhere;
+      }
+      button:focus-visible,
+      summary:focus-visible,
+      input:focus-visible,
+      textarea:focus-visible,
+      select:focus-visible {
+        outline: 2px solid var(--gold);
+        outline-offset: 3px;
+      }
+      footer {
+        margin-top: 22px;
+      }
+      progress {
+        accent-color: var(--green);
+        width: 100%;
+        height: 8px;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="wrap">
+        <strong class="logo"><span class="sigil">◇</span>Worldforge</strong
+        ><button id="atlas">World atlas</button>
+      </div>
+    </header>
+    <div id="status" class="status" role="status"></div>
+    <main id="app" class="wrap"></main>
+    <input hidden type="file" accept=".json,application/json" id="upload" />
+    <script id="engine">
+      "use strict";
+      const Forge = (() => {
+        const themes = {
+          fantasy: {
+            places: ["Gatehouse", "Reed Market", "Hollow Spire"],
+            enemy: "ashen sentinel",
+            food: "Trail ration",
+            goal: "keep the old road open",
+          },
+          survival: {
+            places: ["Relay Station", "Salvage Yard", "Quarantine Gate"],
+            enemy: "stray infected",
+            food: "Sealed ration",
+            goal: "secure a clean supply route",
+          },
+          hero: {
+            places: ["Night Dispatch", "Transit Plaza", "Signal Tower"],
+            enemy: "rogue drone",
+            food: "Field ration",
+            goal: "keep the district's lights on",
+          },
+          frontier: {
+            places: ["Waystation", "Exchange", "Outer Reach"],
+            enemy: "masked rival",
+            food: "Travel ration",
+            goal: "restore the route beyond the settlement",
+          },
+        };
+        const options = {
+          realism: ["Grounded", "Cinematic"],
+          difficulty: ["Easy", "Standard", "Hard"],
+          role: ["Regular person", "Hero"],
+          magic: ["None", "Rare", "Common"],
+          powers: ["None", "Enabled"],
+        };
+        const pick = (regex, s, a, b) => (regex.test(s) ? a : b);
+        function infer(prompt, bio) {
+          const s = prompt.toLowerCase(),
+            c = bio.toLowerCase(),
+            both = s + " " + c;
+          const theme = /zombie|outbreak|apocalyp|infected/.test(s)
+            ? "survival"
+            : /superhero|superpowers?|vigilante/.test(s)
+              ? "hero"
+              : /fantasy|medieval|dragon|wizard|magic|knight/.test(s)
+                ? "fantasy"
+                : "frontier";
+          return {
+            theme,
+            genre: {
+              survival: "Zombie survival",
+              hero: "Superhero",
+              fantasy: "Dark fantasy",
+              frontier: "Custom sandbox",
+            }[theme],
+            realism: pick(
+              /realistic|grounded|gritty/,
+              s,
+              "Grounded",
+              "Cinematic",
+            ),
+            difficulty: /hard|brutal/.test(s)
+              ? "Hard"
+              : /easy|gentle/.test(s)
+                ? "Easy"
+                : "Standard",
+            role: pick(
+              /\bhero\b|chosen one|superhero/,
+              c,
+              "Hero",
+              "Regular person",
+            ),
+            magic: /no magic|without magic|nonmagical/.test(both)
+              ? "None"
+              : /common magic|high magic|magic is common/.test(both)
+                ? "Common"
+                : theme === "fantasy" || /rare magic/.test(both)
+                  ? "Rare"
+                  : "None",
+            powers: /no (?:super)?powers|without (?:super)?powers/.test(both)
+              ? "None"
+              : theme === "hero" ||
+                  /superpower|telekinesis|super strength/.test(c)
+                ? "Enabled"
+                : "None",
+          };
+        }
+        const stamp = (t) =>
+          "Day " +
+          (Math.floor(t / 1440) + 1) +
+          " · " +
+          String(Math.floor((t % 1440) / 60)).padStart(2, "0") +
+          ":" +
+          String(t % 60).padStart(2, "0");
+        function die(n) {
+          const a = new Uint32Array(1),
+            bound = 2 ** 32 - (2 ** 32 % n);
+          do {
+            crypto.getRandomValues(a);
+          } while (a[0] >= bound);
+          return 1 + (a[0] % n);
+        }
+        function newWorld(prompt, bio, over = {}) {
+          const cfg = { ...infer(prompt, bio), ...over },
+            tpl = themes[cfg.theme];
+          const title =
+            cfg.title ||
+            prompt
+              .match(/(?:called|named)\s+["“]?([^.,;"”\n]{1,55})/i)?.[1]
+              ?.trim() ||
+            {
+              fantasy: "The Ash March",
+              hero: "Midnight District",
+              survival: "After the Sirens",
+              frontier: "The Far Crossing",
+            }[cfg.theme];
+          const name =
+            cfg.name ||
+            bio.match(
+              /(?:named|called|my name is|i am|i'm)\s+([A-Z][\w'-]*)/,
+            )?.[1] ||
+            "Traveler";
+          const skill = /engineer|mechanic|tinker/.test(bio.toLowerCase())
+            ? "Tinkering"
+            : /medic|healer|doctor/.test(bio.toLowerCase())
+              ? "Field medicine"
+              : /soldier|fighter|guard/.test(bio.toLowerCase())
+                ? "Training"
+                : "Observation";
+          const hp = cfg.role === "Hero" ? 18 : 13;
+          const w = {
+            version: 1,
+            id: crypto.randomUUID(),
+            title,
+            prompt,
+            bio,
+            genre: cfg.genre,
+            theme: cfg.theme,
+            realism: cfg.realism,
+            difficulty: cfg.difficulty,
+            role: cfg.role,
+            magic: cfg.magic,
+            powers: cfg.powers,
+            name,
+            skill,
+            hp,
+            maxHp: hp,
+            xp: 0,
+            level: 1,
+            time: 480,
+            place: 0,
+            food: 2,
+            scrap: 0,
+            enemy: 0,
+            arcane: cfg.magic === "Common",
+            journal: [],
+            rolls: [],
+            npcs: ["Mara Venn", "Ellis Reed", "Sol Arden"].map((name, i) => ({
+              name,
+              trait: ["guarded", "curious", "pragmatic"][i],
+              goal: [
+                tpl.goal,
+                "map the changes at " + tpl.places[2],
+                "stock the shelves at " + tpl.places[1],
+              ][i],
+              place: i,
+              job: "",
+              trust: 0,
+              memory: [],
+              progress: 0,
+              disposition: 0,
+              ties: [
+                "Ellis owes me a favor.",
+                "Sol is my oldest friend.",
+                "Mara and I disagree about the route.",
+              ][i],
+            })),
+          };
+          schedule(w);
+          record(
+            w,
+            "Arrival",
+            "You reach " +
+              tpl.places[0] +
+              ". " +
+              w.npcs[0].name +
+              " is checking the route east.",
+          );
+          return w;
+        }
+        // Local utility AI chooses from available activities. It receives world facts and
+        // returns an intent. Only the engine applies time, travel, and other effects.
+        function intent(w, n, i) {
+          const hour = Math.floor(w.time / 60) % 24,
+            phase =
+              hour < 6 || hour >= 21 ? 0 : hour < 12 ? 1 : hour < 17 ? 2 : 3;
+          const planned = phase === 0 ? 0 : (i + phase - 1) % 3;
+          const choices = [
+            {
+              score: 5,
+              place: planned,
+              job: [
+                "resting",
+                "surveying the route",
+                "trading supplies",
+                "meeting a contact",
+              ][phase],
+            },
+          ];
+          if (w.enemy && n.place === w.place)
+            choices.push({
+              score: 20,
+              place: n.trait === "guarded" ? w.place : (w.place + 1) % 3,
+              job: n.trait === "guarded" ? "keeping watch" : "taking cover",
+            });
+          if (phase && n.trust >= 3 && n.place === w.place)
+            choices.push({
+              score: 7,
+              place: w.place,
+              job: "sharing news with " + w.name,
+            });
+          if (phase === 2 && n.progress % 4 === 3)
+            choices.push({
+              score: 8,
+              place: (i + 2) % 3,
+              job: "following a lead",
+            });
+          return choices.reduce((best, c) => (c.score > best.score ? c : best));
+        }
+        function schedule(w, elapsed = 0) {
+          w.npcs.forEach((n, i) => {
+            const choice = intent(w, n, i);
+            n.place = choice.place;
+            n.job = choice.job;
+            const ticks =
+              Math.floor(w.time / 60) - Math.floor((w.time - elapsed) / 60);
+            if (ticks && choice.job !== "resting") {
+              n.progress += ticks;
+              if (
+                Math.floor(n.progress / 4) >
+                Math.floor((n.progress - ticks) / 4)
+              ) {
+                const ally = w.npcs[(i + 1) % 3];
+                n.disposition = Math.min(10, n.disposition + 1);
+                n.memory.push(
+                  "Worked with " + ally.name + " to " + n.goal + ".",
+                );
+              }
+            }
+          });
+        }
+        function record(w, action, text) {
+          w.journal.push({ time: w.time, action, text });
+        }
+        function dice(w, label, n, bonus, dc, rng) {
+          const face = rng(n),
+            total = face + bonus;
+          w.rolls.push({ time: w.time, label, n, face, bonus, total, dc });
+          return total;
+        }
+        function talk(n, topic) {
+          const old = n.memory.at(-1),
+            s = topic.toLowerCase();
+          if (/friend|family|relationship/.test(s)) return n.ties;
+          if (/job|goal|help|plan/.test(s))
+            return (
+              "I'm trying to " +
+              n.goal +
+              ". Come find me when I'm " +
+              n.job +
+              "."
+            );
+          if (/remember|before/.test(s) && old)
+            return "What I remember is “" + old + ".”";
+          return {
+            guarded:
+              n.trust > 1
+                ? "You've kept coming back. I'll hear you out."
+                : "Keep your voice down. I'm listening.",
+            curious: "What put " + (topic || "the road") + " on your mind?",
+            pragmatic: "Walk with me. We can talk while I'm " + n.job + ".",
+          }[n.trait];
+        }
+        function act(current, action, arg = "", rng = die) {
+          const w = structuredClone(current),
+            tpl = themes[w.theme];
+          let result = "",
+            minutes = 10,
+            xp = 0;
+          const dc = { Easy: 8, Standard: 11, Hard: 14 }[w.difficulty],
+            bonus = w.level + (w.role === "Hero" ? 2 : 0);
+          const roll = (label, n, b = 0, target = null) =>
+            dice(w, label, n, b, target, rng);
+          if (w.hp === 0 && action !== "rest" && action !== "roll")
+            throw Error("Rest to recover before continuing.");
+          if (
+            w.enemy &&
+            ["travel", "rest", "search", "talk"].includes(action) &&
+            w.hp > 0
+          )
+            throw Error("Resolve the encounter or retreat first.");
+          switch (action) {
+            case "roll": {
+              const n = Number(arg);
+              if (![4, 6, 8, 10, 12, 20, 100].includes(n))
+                throw Error("Choose a supported die.");
+              result = "d" + n + " rolled " + roll("Free roll", n) + ".";
+              minutes = 0;
+              break;
+            }
+            case "attempt": {
+              if (w.enemy)
+                throw Error("Resolve the encounter or retreat first.");
+              const task = String(arg).trim().slice(0, 180);
+              if (!task) throw Error("Describe your action.");
+              const relevant = {
+                Tinkering: /repair|build|fix|wire/i,
+                Training: /climb|lift|train|break/i,
+                Observation: /inspect|study|observe|track/i,
+                "Field medicine": /treat|bandage|diagnose/i,
+              }[w.skill].test(task);
+              const ok =
+                roll("Attempt · " + task, 20, bonus + (relevant ? 2 : 0), dc) >=
+                dc;
+              xp = ok ? 1 : 0;
+              minutes = 15;
+              result =
+                "You try to " +
+                task +
+                ". " +
+                (ok
+                  ? "You make headway and gain 1 XP."
+                  : "You run into a setback and lose the opportunity.");
+              break;
+            }
+            case "travel": {
+              const p = Number(arg);
+              if (!Number.isInteger(p) || p < 0 || p > 2 || p === w.place)
+                throw Error("Choose another destination.");
+              w.place = p;
+              minutes = 30;
+              result = "You arrive at " + tpl.places[p] + ".";
+              break;
+            }
+            case "search": {
+              minutes = 20;
+              const success =
+                roll(
+                  "Search",
+                  20,
+                  bonus + (w.skill === "Observation" ? 2 : 0),
+                  dc,
+                ) >= dc;
+              if (success) {
+                w.food++;
+                w.scrap++;
+                xp = 2;
+                result =
+                  "You find a " +
+                  tpl.food.toLowerCase() +
+                  " and a salvage part.";
+                if (
+                  w.magic === "Rare" &&
+                  !w.arcane &&
+                  roll("Arcane discovery", 6, 0, 6) >= 6
+                ) {
+                  w.arcane = true;
+                  result +=
+                    " A hidden sigil opens to your touch. You learn Ward.";
+                }
+              } else {
+                w.enemy = 6;
+                result = "A " + tpl.enemy + " cuts off your search.";
+              }
+              break;
+            }
+            case "encounter":
+              if (w.enemy) throw Error("Already in an encounter.");
+              w.enemy = 6;
+              minutes = 5;
+              result = "A " + tpl.enemy + " steps into your path.";
+              break;
+            case "strike":
+            case "power":
+            case "ward": {
+              if (!w.enemy) throw Error("Find an encounter first.");
+              if (
+                (action === "power" && w.powers !== "Enabled") ||
+                (action === "ward" && !w.arcane)
+              )
+                throw Error("Ability unavailable.");
+              const hit =
+                roll(
+                  "Attack",
+                  20,
+                  bonus + (w.skill === "Training" ? 2 : 0),
+                  dc,
+                ) >= dc;
+              let damage = 0;
+              if (hit) {
+                damage = roll(
+                  "Damage",
+                  action === "power" ? 8 : 6,
+                  action === "strike" ? 0 : 1,
+                );
+                w.enemy = Math.max(0, w.enemy - damage);
+              }
+              result = hit
+                ? "Your attack deals " + damage + " damage."
+                : "Your attack misses.";
+              if (!w.enemy) {
+                xp = 5;
+                result += " The " + tpl.enemy + " yields.";
+              } else {
+                const harm = roll(
+                  "Counterattack damage",
+                  w.realism === "Grounded" ? 6 : 4,
+                );
+                const taken = Math.max(0, harm - (action === "ward" ? 3 : 0));
+                w.hp = Math.max(0, w.hp - taken);
+                result += " You take " + taken + " damage.";
+                if (!w.hp) result += " You collapse. Rest to recover.";
+              }
+              minutes = 5;
+              break;
+            }
+            case "retreat":
+              if (!w.enemy) throw Error("No active encounter.");
+              w.enemy = 0;
+              w.place = (w.place + 2) % 3;
+              result = "You retreat to " + tpl.places[w.place] + ".";
+              break;
+            case "rest":
+              minutes = 120;
+              w.enemy = 0;
+              {
+                const old = w.hp;
+                w.hp = Math.min(
+                  w.maxHp,
+                  w.hp + (w.realism === "Grounded" ? 3 : 5),
+                );
+                result =
+                  "Two hours of rest restore " + (w.hp - old) + " health.";
+              }
+              break;
+            case "eat":
+              if (!w.food || w.hp === w.maxHp)
+                throw Error("Use a ration when injured and carrying food.");
+              w.food--;
+              {
+                const old = w.hp;
+                w.hp = Math.min(
+                  w.maxHp,
+                  w.hp + 4 + (w.skill === "Field medicine" ? 2 : 0),
+                );
+                result = "A ration restores " + (w.hp - old) + " health.";
+              }
+              break;
+            case "craft": {
+              const cost = w.skill === "Tinkering" ? 1 : 2;
+              if (w.scrap < cost)
+                throw Error(
+                  "You need " + cost + " salvage to assemble a supply pack.",
+                );
+              w.scrap -= cost;
+              w.food += 2;
+              result = "You assemble a supply pack with two rations.";
+              break;
+            }
+            case "talk": {
+              const n = w.npcs[arg.who];
+              if (!n || n.place !== w.place)
+                throw Error("That person is elsewhere.");
+              const topic = String(arg.topic || "the road")
+                .trim()
+                .slice(0, 160);
+              result = n.name + " · “" + talk(n, topic) + "”";
+              n.memory.push(topic);
+              n.trust = Math.min(10, n.trust + 1);
+              break;
+            }
+            default:
+              throw Error("Unknown action.");
+          }
+          w.time += minutes;
+          w.xp += xp;
+          while (w.xp >= w.level * 6) {
+            w.xp -= w.level * 6;
+            w.level++;
+            w.maxHp += 2;
+            w.hp = Math.min(w.maxHp, w.hp + 2);
+            result += " You reach level " + w.level + ".";
+          }
+          if (minutes) {
+            schedule(w, minutes);
+            const witness = w.npcs.find((n) => n.place === w.place);
+            if (
+              witness &&
+              ["travel", "encounter", "retreat", "search"].includes(action)
+            )
+              result += " " + witness.name + " is " + witness.job + ".";
+          }
+          record(w, action, result);
+          return w;
+        }
+        return { act, newWorld, infer, themes, options, stamp };
+      })();
+    </script>
+    <script id="ui">
+      "use strict";
+      const app = document.querySelector("#app"),
+        statusBox = document.querySelector("#status"),
+        prefix = "worldforge.v1.";
+      let active = null,
+        page = "atlas",
+        tab = "Scene",
+        draft = null,
+        snapshot = null;
+      const esc = (v) =>
+        String(v).replace(
+          /[&<>"']/g,
+          (c) =>
+            ({
+              "&": "&amp;",
+              "<": "&lt;",
+              ">": "&gt;",
+              '"': "&quot;",
+              "'": "&#39;",
+            })[c],
+        );
+      const note = (s) => (statusBox.textContent = s);
+      const btn = (label, cmd, val = "", primary = false) =>
+        '<button type="button" data-cmd="' +
+        cmd +
+        '" data-val="' +
+        esc(val) +
+        '"' +
+        (primary ? ' class="primary"' : "") +
+        ">" +
+        esc(label) +
+        "</button>";
+      const card = (title, body) =>
+        '<section class="card"><h2>' +
+        esc(title) +
+        "</h2>" +
+        body +
+        "</section>";
+      const intro = (k, t) =>
+        '<div class="intro"><small>' +
+        esc(k) +
+        "</small><h1>" +
+        esc(t) +
+        "</h1></div>";
+      const field = (label, key, value = "") =>
+        "<label>" +
+        label +
+        '<input name="' +
+        key +
+        '" maxlength="100" value="' +
+        esc(value) +
+        '"></label>';
+      const select = (label, key, choices, value) =>
+        "<label>" +
+        label +
+        '<select name="' +
+        key +
+        '">' +
+        choices
+          .map(
+            (c) =>
+              "<option" +
+              (c === value ? " selected" : "") +
+              ">" +
+              esc(c) +
+              "</option>",
+          )
+          .join("") +
+        "</select></label>";
+      function valid(w) {
+        const str = (s, max = 10000) =>
+            typeof s === "string" && s.length <= max,
+          num = (s, min = 0, max = 1e9) =>
+            Number.isSafeInteger(s) && s >= min && s <= max;
+        const rows = (a, test) => Array.isArray(a) && a.every(test);
+        if (
+          !w ||
+          w.version !== 1 ||
+          !str(w.id, 64) ||
+          !/^[-\w]+$/.test(w.id) ||
+          !Object.hasOwn(Forge.themes, w.theme) ||
+          !Object.entries(Forge.options).every(([k, v]) => v.includes(w[k]))
+        )
+          return false;
+        return (
+          ["title", "prompt", "bio", "genre", "name", "skill"].every((k) =>
+            str(w[k]),
+          ) &&
+          ["Tinkering", "Field medicine", "Training", "Observation"].includes(
+            w.skill,
+          ) &&
+          ["time", "food", "scrap", "xp"].every((k) => num(w[k])) &&
+          num(w.level, 1) &&
+          w.xp < w.level * 6 &&
+          num(w.maxHp, 1) &&
+          num(w.hp, 0, w.maxHp) &&
+          num(w.enemy, 0, 6) &&
+          num(w.place, 0, 2) &&
+          typeof w.arcane === "boolean" &&
+          rows(
+            w.npcs,
+            (n) =>
+              n &&
+              str(n.name) &&
+              ["guarded", "curious", "pragmatic"].includes(n.trait) &&
+              str(n.goal) &&
+              str(n.job) &&
+              str(n.ties) &&
+              num(n.progress) &&
+              num(n.disposition, 0, 10) &&
+              num(n.trust, 0, 10) &&
+              num(n.place, 0, 2) &&
+              rows(n.memory, (m) => str(m, 160)),
+          ) &&
+          w.npcs.length === 3 &&
+          rows(
+            w.journal,
+            (e) => e && num(e.time) && str(e.action) && str(e.text),
+          ) &&
+          w.journal.length > 0 &&
+          rows(
+            w.rolls,
+            (r) =>
+              r &&
+              num(r.time) &&
+              str(r.label) &&
+              [4, 6, 8, 10, 12, 20, 100].includes(r.n) &&
+              num(r.face, 1, r.n) &&
+              num(r.bonus) &&
+              r.total === r.face + r.bonus &&
+              (r.dc === null || num(r.dc)),
+          )
+        );
+      }
+      function commit(w, fresh = false) {
+        const key = prefix + w.id;
+        if (localStorage.getItem(key) !== (fresh ? null : snapshot))
+          throw Error(
+            "This world changed in another tab. Reopen it from the atlas.",
+          );
+        const data = JSON.stringify(w);
+        try {
+          localStorage.setItem(key, data);
+        } catch {
+          throw Error(
+            "Save failed. Your last saved turn is intact. Check browser storage or export a backup.",
+          );
+        }
+        active = w;
+        snapshot = data;
+        page = "play";
+        render();
+      }
+      function load(id) {
+        const data = localStorage.getItem(prefix + id),
+          w = JSON.parse(data);
+        if (!valid(w)) throw Error("This world could not be loaded.");
+        active = w;
+        snapshot = data;
+        tab = "Scene";
+        page = "play";
+        render();
+      }
+      function atlas() {
+        const worlds = [];
+        let unread = 0;
+        for (const key of Object.keys(localStorage)) {
+          if (!key.startsWith(prefix)) continue;
+          try {
+            const w = JSON.parse(localStorage.getItem(key));
+            if (valid(w)) worlds.push(w);
+            else unread++;
+          } catch {
+            unread++;
+          }
+        }
+        app.innerHTML =
+          intro("World atlas", "Your worlds") +
+          '<div class="actions">' +
+          btn("Create world", "new", "", true) +
+          btn("Import a save", "import") +
+          "</div>" +
+          (!worlds.length
+            ? card(
+                "Start a world",
+                "<p>Describe a place and who you are in it. Its clock starts when you act and pauses when you leave.</p>",
+              )
+            : "") +
+          worlds
+            .map((w) =>
+              card(
+                w.title,
+                "<small>" +
+                  esc(w.genre) +
+                  "</small><p>" +
+                  esc(w.name) +
+                  " · " +
+                  esc(Forge.themes[w.theme].places[w.place]) +
+                  "<br>" +
+                  Forge.stamp(w.time) +
+                  "</p>" +
+                  btn("Enter world", "open", w.id, true),
+              ),
+            )
+            .join("") +
+          (unread ? "<p>Some saved worlds could not be read.</p>" : "");
+      }
+      function create() {
+        app.innerHTML =
+          intro("World atlas / Creation", "Forge a world") +
+          '<form class="card" id="seed"><label>Describe your world<textarea maxlength="2000" required rows="3" name="prompt" placeholder="A grounded dark fantasy frontier called Greyfen, where magic is rare.">' +
+          esc(draft?.prompt || "") +
+          '</textarea></label><label>Who are you?<textarea maxlength="1000" required rows="2" name="bio" placeholder="A wandering mechanic named Zach trying to earn a place in town.">' +
+          esc(draft?.bio || "") +
+          '</textarea></label><button class="primary">Review world</button></form>';
+      }
+      function review() {
+        const d = draft,
+          preview = Forge.newWorld(d.prompt, d.bio);
+        app.innerHTML =
+          intro("World creation", "Shape the rules") +
+          '<form class="card" id="confirm"><div class="grid">' +
+          field("World name", "title", preview.title) +
+          field("Character name", "name", preview.name) +
+          field("Genre", "genre", preview.genre) +
+          Object.entries(Forge.options)
+            .map(([k, v]) =>
+              select(k[0].toUpperCase() + k.slice(1), k, v, preview[k]),
+            )
+            .join("") +
+          '</div><div class="actions"><button class="primary">Enter new world</button>' +
+          btn("Edit description", "back") +
+          "</div></form>";
+      }
+      function logs(rows, fn) {
+        return rows
+          .slice()
+          .reverse()
+          .map(
+            (r) =>
+              '<div class="log"><small>' +
+              Forge.stamp(r.time) +
+              "</small><p>" +
+              fn(r) +
+              "</p></div>",
+          )
+          .join("");
+      }
+      function renderPlay() {
+        const w = active,
+          t = Forge.themes[w.theme],
+          place = t.places[w.place],
+          last = w.journal.at(-1);
+        let body = "";
+        if (tab === "Scene") {
+          const here = w.npcs
+            .map((n, i) => ({ ...n, i }))
+            .filter((n) => n.place === w.place);
+          const normal =
+            btn("Search area", "act", "search", true) +
+            btn("Seek encounter", "act", "encounter") +
+            btn("Rest · 2 hr", "act", "rest");
+          const fight =
+            btn("Strike", "act", "strike", true) +
+            (w.arcane ? btn("Cast Ward", "act", "ward") : "") +
+            (w.powers === "Enabled" ? btn("Use surge", "act", "power") : "") +
+            btn("Retreat", "act", "retreat");
+          body =
+            '<section class="card scene"><small>' +
+            Forge.stamp(last.time) +
+            "</small><h2>" +
+            esc(place) +
+            "</h2><p>" +
+            esc(last.text) +
+            "</p>" +
+            (w.enemy
+              ? '<p class="facts">' + esc(t.enemy) + " · " + w.enemy + " HP</p>"
+              : "") +
+            '<div class="actions">' +
+            (w.hp === 0
+              ? btn("Recover · 2 hr", "act", "rest", true)
+              : w.enemy
+                ? fight
+                : normal) +
+            "</div></section>";
+          if (!w.enemy && w.hp > 0) {
+            body +=
+              card(
+                "Try an action",
+                '<form id="attempt"><label>What do you try?<input name="task" required maxlength="180" placeholder="Repair the gate latch"></label><button>Attempt · 15 min</button></form>',
+              ) +
+              card(
+                "Nearby",
+                here.length
+                  ? here
+                      .map(
+                        (n) =>
+                          '<form class="talk" data-who="' +
+                          n.i +
+                          '"><h3>' +
+                          esc(n.name) +
+                          '</h3><p class="muted">' +
+                          esc(n.job) +
+                          '</p><label>Conversation topic<input maxlength="160" name="topic" placeholder="Ask about their goal or friends"></label><button>Talk</button></form>',
+                      )
+                      .join("")
+                  : "<p>No one is here at this hour.</p>",
+              ) +
+              card(
+                "Travel",
+                '<div class="actions">' +
+                  t.places
+                    .map((p, i) =>
+                      i === w.place ? "" : btn(p + " · 30 min", "travel", i),
+                    )
+                    .join("") +
+                  "</div>",
+              );
+          }
+        } else if (tab === "Character") {
+          body =
+            card(
+              w.name,
+              "<p>" +
+                esc(w.bio) +
+                '</p><p class="facts">' +
+                w.role +
+                " · Level " +
+                w.level +
+                " · " +
+                w.xp +
+                "/" +
+                w.level * 6 +
+                ' XP</p><progress aria-label="Health" value="' +
+                w.hp +
+                '" max="' +
+                w.maxHp +
+                '"></progress><p>' +
+                w.hp +
+                " / " +
+                w.maxHp +
+                " health</p>",
+            ) +
+            card(
+              "Abilities",
+              "<p>" +
+                esc(w.skill) +
+                " · " +
+                {
+                  Observation: "+2 to searches",
+                  Tinkering: "Craft with one salvage part",
+                  Training: "+2 to attack checks",
+                  "Field medicine": "+2 health from rations",
+                }[w.skill] +
+                "</p>" +
+                (w.arcane
+                  ? "<p>Ward · Arcane attack that absorbs up to 3 counterattack damage.</p>"
+                  : "") +
+                (w.powers === "Enabled"
+                  ? "<p>Surge · Powered attack with d8 + 1 damage.</p>"
+                  : ""),
+            ) +
+            card(
+              "Inventory",
+              "<p>" +
+                esc(t.food) +
+                " × " +
+                w.food +
+                "<br>Salvage × " +
+                w.scrap +
+                '</p><div class="actions">' +
+                btn("Eat ration", "act", "eat") +
+                btn("Craft supplies", "act", "craft") +
+                "</div>",
+            );
+        } else if (tab === "People") {
+          body = w.npcs
+            .map((n) =>
+              card(
+                n.name,
+                "<small>" +
+                  esc(n.trait) +
+                  "</small><p>" +
+                  esc(n.job) +
+                  " at " +
+                  esc(t.places[n.place]) +
+                  ".</p><p>Goal · " +
+                  esc(n.goal) +
+                  "<br>Relationship · " +
+                  esc(n.ties) +
+                  "<br>Shared tasks with " +
+                  esc(w.npcs[(w.npcs.indexOf(n) + 1) % 3].name) +
+                  " · " +
+                  n.disposition +
+                  "<br>Trust · " +
+                  n.trust +
+                  "/10</p><details><summary>Memories (" +
+                  n.memory.length +
+                  ")</summary>" +
+                  n.memory.map((m) => "<p>" + esc(m) + "</p>").join("") +
+                  "</details>",
+              ),
+            )
+            .join("");
+        } else if (tab === "Journal") {
+          body = card(
+            "Journal",
+            logs(
+              w.journal,
+              (e) => "<b>" + esc(e.action) + "</b> · " + esc(e.text),
+            ),
+          );
+        } else if (tab === "Dice") {
+          body =
+            card(
+              "Dice tray",
+              '<div class="actions">' +
+                [4, 6, 8, 10, 12, 20, 100]
+                  .map((n) => btn("d" + n, "roll", n))
+                  .join("") +
+                "</div>",
+            ) +
+            card(
+              "Calculation history",
+              logs(
+                w.rolls,
+                (r) =>
+                  esc(r.label) +
+                  " · d" +
+                  r.n +
+                  " (" +
+                  r.face +
+                  ") + " +
+                  r.bonus +
+                  " = <b>" +
+                  r.total +
+                  "</b>" +
+                  (r.dc === null
+                    ? ""
+                    : " vs " +
+                      r.dc +
+                      " · " +
+                      (r.total >= r.dc ? "pass" : "fail")),
+              ) || "<p>Your rolls will appear here.</p>",
+            );
+        } else {
+          body =
+            card(
+              "World information",
+              "<p>" +
+                esc(w.prompt) +
+                "</p><p>" +
+                esc(w.genre) +
+                " · " +
+                w.realism +
+                " · " +
+                w.difficulty +
+                " difficulty<br>Magic · " +
+                w.magic +
+                "<br>Superpowers · " +
+                w.powers +
+                "</p>",
+            ) +
+            card(
+              "Save file",
+              "<p>This browser automatically saves each turn. Export a personal backup to move this world to another device.</p>" +
+                btn("Export this world", "export"),
+            );
+        }
+        app.innerHTML =
+          intro(w.genre, w.title) +
+          '<div class="facts">' +
+          Forge.stamp(w.time) +
+          " · " +
+          esc(place) +
+          " · HP " +
+          w.hp +
+          "/" +
+          w.maxHp +
+          '</div><nav aria-label="World views">' +
+          ["Scene", "Character", "People", "Journal", "Dice", "World"]
+            .map((v) =>
+              btn(v, "tab", v).replace(
+                'type="button"',
+                'type="button" aria-current="' + (v === tab) + '"',
+              ),
+            )
+            .join("") +
+          "</nav>" +
+          body;
+      }
+      function render() {
+        if (page === "atlas") atlas();
+        else if (page === "create") create();
+        else if (page === "review") review();
+        else renderPlay();
+      }
+      function safe(fn) {
+        try {
+          fn();
+        } catch (e) {
+          note(e.message || "Could not complete that action.");
+        }
+      }
+      document.querySelector("#atlas").onclick = () =>
+        safe(() => {
+          note("");
+          page = "atlas";
+          render();
+        });
+      app.addEventListener("click", (e) => {
+        const b = e.target.closest("[data-cmd]");
+        if (!b) return;
+        safe(() => {
+          note("");
+          const v = b.dataset.val;
+          switch (b.dataset.cmd) {
+            case "new":
+              draft = null;
+            case "back":
+              page = "create";
+              render();
+              break;
+            case "open":
+              load(v);
+              break;
+            case "tab":
+              tab = v;
+              render();
+              break;
+            case "act":
+              commit(Forge.act(active, v));
+              if (tab !== "Scene") note(active.journal.at(-1).text);
+              break;
+            case "travel":
+            case "roll":
+              commit(Forge.act(active, b.dataset.cmd, v));
+              break;
+            case "import":
+              document.querySelector("#upload").click();
+              break;
+            case "export": {
+              const url = URL.createObjectURL(
+                new Blob([JSON.stringify(active, null, 2)], {
+                  type: "application/json",
+                }),
+              );
+              const a = document.createElement("a");
+              a.href = url;
+              a.download = "worldforge-" + active.id + ".json";
+              document.body.append(a);
+              a.click();
+              a.remove();
+              setTimeout(() => URL.revokeObjectURL(url), 30000);
+              break;
+            }
+          }
+        });
+      });
+      app.addEventListener("submit", (e) => {
+        e.preventDefault();
+        safe(() => {
+          const f = e.target,
+            values = Object.fromEntries(new FormData(f));
+          note("");
+          if (f.id === "seed") {
+            if (!values.prompt.trim() || !values.bio.trim())
+              throw Error("Enter a world and a character description.");
+            draft = values;
+            page = "review";
+            render();
+          } else if (f.id === "confirm") {
+            tab = "Scene";
+            commit(Forge.newWorld(draft.prompt, draft.bio, values), true);
+          } else if (f.id === "attempt")
+            commit(Forge.act(active, "attempt", values.task));
+          else
+            commit(
+              Forge.act(active, "talk", {
+                who: Number(f.dataset.who),
+                topic: values.topic,
+              }),
+            );
+        });
+      });
+      document.querySelector("#upload").onchange = async (e) => {
+        const file = e.target.files[0];
+        e.target.value = "";
+        if (!file) return;
+        try {
+          const w = JSON.parse(await file.text());
+          if (!valid(w))
+            throw Error("Choose a valid Worldforge version 1 save.");
+          w.id = crypto.randomUUID();
+          tab = "Scene";
+          commit(w, true);
+          note("Imported as an independent world.");
+        } catch (err) {
+          note(
+            err instanceof SyntaxError
+              ? "This file is not valid JSON."
+              : err.message,
+          );
+        }
+      };
+      safe(render);
+    </script>
+  </body>
+</html>
