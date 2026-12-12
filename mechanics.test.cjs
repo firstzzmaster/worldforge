@@ -125,3 +125,37 @@ test("four runnable choices in exploration, combat and recovery", () => {
   }
   assert.equal(F.takeTurn(fight, "I duck under its arm", null, hi).hp, base.hp);
 });
+test("contextual choices and scenes follow gameplay; known moves follow abilities", () => {
+  let w = fresh();
+  const town = F.suggestions(w);
+  w = F.takeTurn(w, "Go to the ocean");
+  assert.equal(F.regions[F.regionAt(w)][0], "Ocean");
+  assert.notDeepEqual(F.suggestions(w), town);
+  assert.ok(F.suggestions(w).some((c) => /sail|mooring|deck/i.test(c[0])));
+  w = F.act(w, "encounter");
+  assert.ok(F.knownMoves(w).some((c) => c[0] === "Strike"));
+  assert.ok(!F.knownMoves(w).some((c) => c[1] === "ward"));
+  w.arcane = true;
+  assert.ok(F.knownMoves(w).some((c) => c[1] === "ward"));
+});
+test("narrator accepts only current-turn narration and known numbered options", () => {
+  const w = fresh(),
+    turn = w.id + "." + w.journal.length + "." + w.time;
+  const reply = {
+    turn,
+    narration: "Footsteps echo down the empty road.",
+    choices: [4, 3, 2, 1],
+    hp: 9000,
+  };
+  const next = F.applyNarration(w, JSON.stringify(reply));
+  assert.equal(next.hp, w.hp);
+  assert.equal(next.time, w.time);
+  assert.equal(next.journal.at(-1).narrator.text, reply.narration);
+  assert.equal(F.suggestions(next)[0][0], F.candidates(w)[3][0]);
+  assert.throws(() =>
+    F.applyNarration(F.act(w, "rest"), JSON.stringify(reply)),
+  );
+  assert.throws(() =>
+    F.applyNarration(w, JSON.stringify({ ...reply, choices: [1, 1, 1, 1] })),
+  );
+});

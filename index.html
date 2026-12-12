@@ -6,22 +6,22 @@
       name="viewport"
       content="width=device-width, initial-scale=1, viewport-fit=cover"
     />
-    <meta name="theme-color" content="#131815" />
+    <meta name="theme-color" content="#141419" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'"
+      content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'"
     />
     <title>Worldforge · World atlas</title>
     <style>
       :root {
         color-scheme: dark;
-        --bg: #131815;
-        --panel: #1c241f;
-        --ink: #f0eddf;
-        --dim: #b2bbae;
-        --line: #39463b;
+        --bg: #141419;
+        --panel: #222229;
+        --ink: #f4f1ea;
+        --dim: #bbb9c2;
+        --line: #404048;
         --gold: #e5be83;
-        --green: #c3d8ae;
+        --accent: #e5c8a0;
       }
       * {
         box-sizing: border-box;
@@ -131,8 +131,8 @@
       textarea {
         font: inherit;
         color: var(--ink);
-        background: #151c17;
-        border: 1px solid #4a594c;
+        background: #19191f;
+        border: 1px solid #494852;
         border-radius: 7px;
         padding: 10px 13px;
         min-height: 44px;
@@ -146,9 +146,9 @@
         color: var(--gold);
       }
       button.primary {
-        background: var(--green);
-        border-color: var(--green);
-        color: #182119;
+        background: var(--accent);
+        border-color: var(--accent);
+        color: #211b16;
         font-weight: 650;
       }
       label {
@@ -169,7 +169,7 @@
       summary {
         padding: 11px 0;
         cursor: pointer;
-        color: var(--green);
+        color: var(--accent);
       }
       nav {
         border-bottom: 1px solid var(--line);
@@ -180,7 +180,7 @@
         font-size: 14px;
       }
       .facts {
-        color: var(--green);
+        color: var(--accent);
         font:
           14px/1.7 ui-monospace,
           monospace;
@@ -219,7 +219,7 @@
         margin-top: 22px;
       }
       progress {
-        accent-color: var(--green);
+        accent-color: var(--accent);
         width: 100%;
         height: 8px;
       }
@@ -231,7 +231,7 @@
         position: fixed;
         z-index: 5;
         inset: auto 0 0;
-        background: #1b241e;
+        background: #1f1f26;
         border-top: 1px solid var(--line);
         padding: 6px max(12px, calc((100vw - 800px) / 2))
           calc(6px + env(safe-area-inset-bottom));
@@ -247,8 +247,8 @@
         border-radius: 8px;
       }
       .dock button[aria-current="page"] {
-        background: #304033;
-        color: #e2efd6;
+        background: #393641;
+        color: #fcf1dd;
         font-weight: 700;
       }
       .scene-title {
@@ -277,7 +277,7 @@
         white-space: pre-line;
       }
       .message.player {
-        background: #2b3b30;
+        background: #34313f;
         margin-left: auto;
         border-radius: 14px 14px 3px 14px;
       }
@@ -286,7 +286,7 @@
         border-color: #514537;
       }
       .message.player small {
-        color: var(--green);
+        color: var(--accent);
       }
       .composer {
         border: 1px solid var(--line);
@@ -324,6 +324,29 @@
         text-align: left;
         font-size: 14px;
         line-height: 1.25;
+      }
+      .vista {
+        aspect-ratio: 5/1;
+        min-height: 72px;
+        margin: 12px 0 0;
+        border-radius: 10px;
+        background-image: url("./art/scenes.webp");
+        background-size: 300% 500%;
+        background-repeat: no-repeat;
+      }
+      dialog {
+        background: var(--panel);
+        color: var(--ink);
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        max-width: min(90vw, 440px);
+        padding: 22px;
+      }
+      dialog::backdrop {
+        background: #080810bc;
+      }
+      dialog form {
+        margin-top: 14px;
       }
     </style>
   </head>
@@ -516,12 +539,14 @@
               ][i],
             })),
           };
+          const opening = matchRegion(prompt);
+          if (opening >= 0) w.homeScene = opening;
           schedule(w);
           record(
             w,
             "Arrival",
             "You reach " +
-              tpl.places[0] +
+              placesOf(w)[0] +
               ". " +
               w.npcs[0].name +
               " is checking the route east.",
@@ -627,48 +652,342 @@
             pragmatic: "Walk with me. We can talk while I'm " + n.job + ".",
           }[n.trait];
         }
-        function suggestions(w) {
-          const places = themes[w.theme].places;
+        // Stable indices keep locations and art compatible with exported saves.
+        const regions = [
+          [
+            "Town",
+            "town|village",
+            "Follow the lanterns down the main street",
+            "Read the notices by the well",
+            "Check the shuttered stalls",
+          ],
+          [
+            "Ocean",
+            "ocean|sea|boat|ship|waves",
+            "Watch the horizon for a sail",
+            "Inspect the frayed mooring line",
+            "Search the lockers below deck",
+          ],
+          [
+            "Volcano",
+            "volcano|volcanic|caldera|lava",
+            "Test the cooled crust with a stone",
+            "Trace the vents along the ridge",
+            "Search the abandoned survey camp",
+          ],
+          [
+            "Castle",
+            "castle|fortress|keep",
+            "Investigate the sealed postern gate",
+            "Read the crest above the arch",
+            "Search the old guardroom",
+          ],
+          [
+            "Forest",
+            "forest|woods|woodland",
+            "Follow the split trail under the canopy",
+            "Examine claw marks on the bark",
+            "Forage beneath the fallen trees",
+          ],
+          [
+            "Desert",
+            "desert|dunes",
+            "Follow tracks across the leeward dune",
+            "Study the markings on the buried arch",
+            "Search the wind-scoured ruins",
+          ],
+          [
+            "Mountain",
+            "mountain|alpine|peak",
+            "Scout the narrow saddle",
+            "Check the cairns on the ascent",
+            "Search the sheltered ledge",
+          ],
+          [
+            "Cavern",
+            "cavern|cave|underground",
+            "Listen beyond the blue-lit passage",
+            "Trace the mineral seam",
+            "Search the dry shelves",
+          ],
+          [
+            "Marsh",
+            "marsh|swamp|wetland",
+            "Test the half-submerged walkway",
+            "Follow the ripples through the reeds",
+            "Search the abandoned punt",
+          ],
+          [
+            "Tundra",
+            "tundra|snowfield|glacier",
+            "Read the tracks in the snow",
+            "Scout the ice ridge",
+            "Search the snowbound shelter",
+          ],
+          [
+            "Market",
+            "market|bazaar",
+            "Read the chalk prices at the stalls",
+            "Follow the sound of the auction bell",
+            "Search the empty crates",
+          ],
+          [
+            "Salvage yard",
+            "salvage yard|junkyard|scrapyard",
+            "Inspect the stripped chassis",
+            "Check the faded lot numbers",
+            "Scavenge the parts bins",
+          ],
+          [
+            "City",
+            "city|metropolis|skyline",
+            "Trace the flickering rooftop signal",
+            "Survey the crossings below",
+            "Search the service alcove",
+          ],
+          [
+            "Relay station",
+            "relay station|radio tower",
+            "Inspect the antenna feed",
+            "Read the operator’s log",
+            "Search the equipment racks",
+          ],
+          [
+            "Prairie",
+            "prairie|grassland|plains",
+            "Follow the wheel ruts west",
+            "Read the trail marker",
+            "Search the waystation stores",
+          ],
+        ];
+        const homeArt = {
+          fantasy: [0, 10, 3],
+          survival: [13, 11, 13],
+          hero: [12, 12, 13],
+          frontier: [14, 10, 14],
+        };
+        function regionAt(w, place = w.place) {
+          return place >= 3
+            ? place - 3
+            : place === 0 && w.homeScene !== undefined
+              ? w.homeScene
+              : homeArt[w.theme][place];
+        }
+        function placesOf(w) {
+          const names = [...themes[w.theme].places];
+          if (w.homeScene !== undefined) names[0] = regions[w.homeScene][0];
+          return [...names, ...regions.map((r) => r[0])];
+        }
+        function matchRegion(text) {
+          return regions.findIndex((r) =>
+            new RegExp("\\b(?:" + r[1] + ")\\b", "i").test(text),
+          );
+        }
+        function candidates(w) {
+          const places = placesOf(w),
+            reg = regions[regionAt(w)],
+            last = w.journal.at(-1),
+            n = w.journal.length;
           if (!w.hp)
             return [
               ["Rest and recover", "rest"],
               ["Check my injuries", "inspect", "health"],
-              ["Check my supplies", "inspect", "gear"],
-              ["Look around", "inspect", "scene"],
+              ["Count remaining provisions", "inspect", "gear"],
+              ["Survey " + places[w.place], "inspect", "scene"],
             ];
-          if (w.enemy)
-            return [
-              ["Strike the " + themes[w.theme].enemy, "strike"],
-              w.arcane
-                ? ["Cast Ward", "ward"]
-                : w.powers === "Enabled"
-                  ? ["Use surge", "power"]
-                  : ["Size up the threat", "inspect", "threat"],
-              w.food && w.hp < w.maxHp
-                ? ["Eat a ration", "eat"]
-                : ["Check my supplies", "inspect", "gear"],
-              ["Retreat to " + places[(w.place + 2) % 3], "retreat"],
-            ];
-          const other = places
-            .map((name, i) => ["Go to " + name, "travel", i])
-            .filter((c) => c[2] !== w.place);
-          const here = w.npcs.findIndex((n) => n.place === w.place);
-          const social =
-            here < 0
-              ? other[1]
-              : [
-                  "Ask " + w.npcs[here].name + " about their plans",
-                  "talk",
-                  { who: here, topic: "What are your plans?" },
-                ];
-          return [
-            ["Search for supplies", "search"],
-            social,
-            other[0],
-            w.hp < w.maxHp
-              ? ["Rest and recover", "rest"]
-              : ["Seek an encounter", "encounter"],
+          const retreat = [
+            "Retreat to " + places[(w.place + 2) % 3],
+            "retreat",
           ];
+          if (w.enemy) {
+            const foe = themes[w.theme].enemy;
+            const moves = [
+              [
+                last.action === "strike"
+                  ? "Press the attack against " + foe
+                  : "Strike the " + foe,
+                "strike",
+              ],
+              ["Use cover around " + places[w.place], "attempt", "use cover"],
+              ["Study the " + foe + " for an opening", "inspect", "threat"],
+              retreat,
+            ];
+            if (w.arcane) moves.splice(1, 0, ["Raise an arcane ward", "ward"]);
+            if (w.powers === "Enabled")
+              moves.splice(1, 0, ["Unleash a surge", "power"]);
+            if (w.food && w.hp < w.maxHp)
+              moves.splice(1, 0, ["Use a ration to recover", "eat"]);
+            return moves;
+          }
+          const who = w.npcs.findIndex((npc) => npc.place === w.place);
+          const travel = (p) => ["Travel to " + places[p], "travel", p];
+          const tasks = reg.slice(2, 4);
+          const explore = [tasks[n % 2], "attempt", tasks[n % 2]];
+          const search = [reg[4], "search"];
+          const opts = [explore, search];
+          if (who >= 0) {
+            const npc = w.npcs[who],
+              topic =
+                npc.trust === 0
+                  ? "What are you working on?"
+                  : last.action === "talk"
+                    ? "Who are your friends?"
+                    : "What do you remember?";
+            opts.splice(1, 0, [
+              npc.trust === 0
+                ? "Ask " + npc.name + " about their work"
+                : last.action === "talk"
+                  ? "Ask " + npc.name + " who they trust"
+                  : "Revisit your conversation with " + npc.name,
+              "talk",
+              { who, topic: npc.trust === 0 ? "What is your goal?" : topic },
+            ]);
+          }
+          const route =
+            3 + ((regionAt(w) + 1 + ((n - 1) % 4)) % regions.length);
+          opts.splice(2, 0, travel(route));
+          if (
+            last.action === "search" &&
+            w.scrap >= (w.skill === "Tinkering" ? 1 : 2)
+          )
+            opts.unshift(["Make a supply pack from the salvage", "craft"]);
+          if (w.hp < w.maxHp)
+            opts.unshift(
+              w.food
+                ? ["Treat your injuries with a ration", "eat"]
+                : ["Find shelter and rest", "rest"],
+            );
+          if (last.action === "talk" && who >= 0)
+            opts.unshift([
+              "Look for a lead on " + w.npcs[who].goal,
+              "attempt",
+              "look for a lead on " + w.npcs[who].goal,
+            ]);
+          opts.push(
+            travel((w.place + 1) % 3),
+            ["Investigate signs of the " + themes[w.theme].enemy, "encounter"],
+            ["Rest until the next watch", "rest"],
+            [tasks[(n + 1) % 2], "attempt", tasks[(n + 1) % 2]],
+          );
+          return opts.filter(
+            (item, i) =>
+              item[0] !== last.input &&
+              opts.findIndex((x) => x[0] === item[0]) === i,
+          );
+        }
+        function knownMoves(w) {
+          if (!w.enemy || !w.hp) return [];
+          const moves = [
+            ["Strike", "strike"],
+            ["Take cover", "attempt", "take cover"],
+          ];
+          const technique = {
+            Tinkering: "Build a distraction",
+            Training: "Break their rhythm",
+            Observation: "Study their footing",
+            "Field medicine": "Diagnose a weak point",
+          }[w.skill];
+          moves.push([technique, "attempt", technique]);
+          if (w.arcane) moves.push(["Cast Ward", "ward"]);
+          if (w.powers === "Enabled") moves.push(["Use surge", "power"]);
+          return moves;
+        }
+        function turnKey(w) {
+          return w.id + "." + w.journal.length + "." + w.time;
+        }
+        function narratorBrief(w) {
+          const scene = {
+            world: w.title,
+            genre: w.genre,
+            premise: w.prompt,
+            character: w.name,
+            role: w.role,
+            location: placesOf(w)[w.place],
+            time: stamp(w.time),
+            health: [w.hp, w.maxHp],
+            threat: w.enemy ? themes[w.theme].enemy : null,
+            nearby: w.npcs
+              .filter((n) => n.place === w.place)
+              .map((n) => ({
+                name: n.name,
+                personality: n.trait,
+                goal: n.goal,
+                activity: n.job,
+                lastMemory: n.memory.at(-1),
+              })),
+            recent: w.journal.slice(-3).map((e) => ({
+              action: e.input || e.action,
+              outcome: e.text,
+              detail: e.detail,
+            })),
+            notes: (w.dmNotes || []).slice(-3),
+          };
+          return (
+            "Narrate this Worldforge turn as a game master. Give vivid scene detail and dialogue that fits nearby characters. Honor every resolved outcome. Do not roll dice or invent changes to health, items, location, or time. Choose four different numbered options from the provided list. Output only JSON with turn, narration (under 1500 characters), and choices (four integers). Use this turn value: " +
+            turnKey(w) +
+            "\nScene: " +
+            JSON.stringify(scene) +
+            "\nOptions: " +
+            JSON.stringify(candidates(w).map((c, i) => [i + 1, c[0]]))
+          );
+        }
+        function applyNarration(w, raw) {
+          let reply;
+          try {
+            reply = JSON.parse(
+              raw
+                .trim()
+                .replace(/^```(?:json)?\s*/i, "")
+                .replace(/\s*```$/, ""),
+            );
+          } catch {
+            throw Error("Paste the JSON reply from ChatGPT.");
+          }
+          if (reply?.turn !== turnKey(w))
+            throw Error(
+              "This reply belongs to a different turn. Copy the current scene brief.",
+            );
+          const pool = candidates(w);
+          if (
+            typeof reply.narration !== "string" ||
+            !reply.narration.trim() ||
+            reply.narration.length > 1600 ||
+            !Array.isArray(reply.choices) ||
+            reply.choices.length !== 4 ||
+            new Set(reply.choices).size !== 4 ||
+            !reply.choices.every(
+              (n) => Number.isInteger(n) && n >= 1 && n <= pool.length,
+            )
+          )
+            throw Error(
+              "The reply needs narration and four different numbered options from this scene.",
+            );
+          const next = structuredClone(w);
+          next.journal.at(-1).narrator = {
+            text: reply.narration.trim(),
+            picks: reply.choices.map((i) => pool[i - 1][0]),
+          };
+          return next;
+        }
+        function suggestions(w) {
+          const pool = candidates(w),
+            labels = w.journal.at(-1)?.narrator?.picks;
+          const picks = Array.isArray(labels)
+            ? labels
+                .map((label) => pool.find((c) => c[0] === label))
+                .filter(Boolean)
+            : [];
+          const ordered = [...new Set([...picks, ...pool])];
+          if (w.enemy && w.hp) {
+            const strike = pool.find((c) => c[1] === "strike");
+            return [
+              strike,
+              ...ordered.filter(
+                (c) => !["strike", "ward", "power"].includes(c[1]),
+              ),
+            ].slice(0, 4);
+          }
+          return ordered.slice(0, 4);
         }
         function takeTurn(w, line, choice, rng = die) {
           line = String(line).trim();
@@ -703,7 +1022,7 @@
                 throw Error(
                   speaker.n.name +
                     " is at " +
-                    themes[w.theme].places[speaker.n.place] +
+                    placesOf(w)[speaker.n.place] +
                     ".",
                 );
               const name = [speaker.n.name, ...speaker.n.name.split(" ")].find(
@@ -733,14 +1052,16 @@
             /^(?:go|travel|walk|head|run|move)\s+to\s+(?:the\s+)?(.+?)[.!]?$/i,
           );
           if (move) {
-            const p = themes[w.theme].places.findIndex(
+            let p = placesOf(w).findIndex(
               (x) => x.toLowerCase() === move[1].toLowerCase(),
             );
+            if (p < 0) {
+              const region = matchRegion(move[1]);
+              if (region >= 0) p = 3 + region;
+            }
             if (p < 0)
               throw Error(
-                "Known destinations: " +
-                  themes[w.theme].places.join(", ") +
-                  ".",
+                "Known destinations: " + placesOf(w).join(", ") + ".",
               );
             return [line, "travel", p];
           }
@@ -770,7 +1091,8 @@
         }
         function act(current, action, arg = "", rng = die) {
           const w = structuredClone(current),
-            tpl = themes[w.theme];
+            tpl = themes[w.theme],
+            places = placesOf(w);
           let result = "",
             minutes = 10,
             xp = 0;
@@ -817,11 +1139,11 @@
                   " has " +
                   w.enemy +
                   " health. A strike risks a counterattack. You can retreat to " +
-                  tpl.places[(w.place + 2) % 3] +
+                  places[(w.place + 2) % 3] +
                   ".",
                 scene:
                   "You are at " +
-                  tpl.places[w.place] +
+                  places[w.place] +
                   ". " +
                   (nearby || "Nobody is nearby."),
               }[arg];
@@ -884,11 +1206,16 @@
             }
             case "travel": {
               const p = Number(arg);
-              if (!Number.isInteger(p) || p < 0 || p > 2 || p === w.place)
+              if (
+                !Number.isInteger(p) ||
+                p < 0 ||
+                p >= places.length ||
+                p === w.place
+              )
                 throw Error("Choose another destination.");
               w.place = p;
               minutes = 30;
-              result = "You arrive at " + tpl.places[p] + ".";
+              result = "You arrive at " + places[p] + ".";
               break;
             }
             case "search": {
@@ -977,7 +1304,7 @@
               if (!w.enemy) throw Error("No active encounter.");
               w.enemy = 0;
               w.place = (w.place + 2) % 3;
-              result = "You retreat to " + tpl.places[w.place] + ".";
+              result = "You retreat to " + places[w.place] + ".";
               break;
             case "rest":
               minutes = 120;
@@ -1075,7 +1402,7 @@
             const detail = changes.map((n) =>
               n.place === w.place
                 ? n.name + " comes into view, " + n.job + "."
-                : n.name + " heads toward " + tpl.places[n.place] + ".",
+                : n.name + " heads toward " + places[n.place] + ".",
             );
             if (
               !detail.length &&
@@ -1099,7 +1426,7 @@
               } else
                 detail.push(
                   "For the moment you have " +
-                    tpl.places[w.place] +
+                    places[w.place] +
                     " to yourself.",
                 );
             }
@@ -1111,7 +1438,14 @@
         return {
           act,
           takeTurn,
+          knownMoves,
+          narratorBrief,
+          applyNarration,
           suggestions,
+          candidates,
+          regions,
+          placesOf,
+          regionAt,
           newWorld,
           infer,
           themes,
@@ -1218,7 +1552,9 @@
           num(w.maxHp, 1) &&
           num(w.hp, 0, w.maxHp) &&
           num(w.enemy, 0, 6) &&
-          num(w.place, 0, 2) &&
+          num(w.place, 0, 2 + Forge.regions.length) &&
+          (w.homeScene === undefined ||
+            num(w.homeScene, 0, Forge.regions.length - 1)) &&
           typeof w.arcane === "boolean" &&
           (w.dmNotes === undefined || rows(w.dmNotes, (n) => str(n, 500))) &&
           rows(
@@ -1244,9 +1580,15 @@
               num(e.time) &&
               str(e.action) &&
               str(e.text) &&
+              (e.narrator === undefined ||
+                (e.narrator &&
+                  str(e.narrator.text, 1600) &&
+                  rows(e.narrator.picks, (p) => str(p, 250)) &&
+                  e.narrator.picks.length === 4)) &&
               (e.detail === undefined || str(e.detail)) &&
               (e.input === undefined || str(e.input, 180)) &&
-              (e.place === undefined || num(e.place, 0, 2)),
+              (e.place === undefined ||
+                num(e.place, 0, 2 + Forge.regions.length)),
           ) &&
           w.journal.length > 0 &&
           rows(
@@ -1326,7 +1668,7 @@
                   "</small><p>" +
                   esc(w.name) +
                   " · " +
-                  esc(Forge.themes[w.theme].places[w.place]) +
+                  esc(Forge.placesOf(w)[w.place]) +
                   "<br>" +
                   Forge.stamp(w.time) +
                   "</p>" +
@@ -1423,7 +1765,13 @@
             const scenery =
               (arrival || e.action === "travel" || e.action === "retreat") &&
               location !== undefined
-                ? landscapes[w.theme][location]
+                ? location >= 3 || (location === 0 && w.homeScene !== undefined)
+                  ? "From here you could " +
+                    Forge.regions[
+                      Forge.regionAt(w, location)
+                    ][2].toLowerCase() +
+                    "."
+                  : landscapes[w.theme][location]
                 : "";
             const outcome =
               e.action === "attempt" &&
@@ -1436,7 +1784,9 @@
               bubble(
                 "dm",
                 "Dungeon Master",
-                [outcome, scenery, e.detail].filter(Boolean).join("\n\n"),
+                [outcome, e.narrator?.text || scenery, e.detail]
+                  .filter(Boolean)
+                  .join("\n\n"),
                 e.time,
               )
             );
@@ -1446,7 +1796,7 @@
       function renderPlay() {
         const w = active,
           t = Forge.themes[w.theme],
-          place = t.places[w.place];
+          place = Forge.placesOf(w)[w.place];
         let body = "";
         if (tab === "Scene") {
           body =
@@ -1455,7 +1805,11 @@
             "</section>" +
             '<div class="turn-choices" role="group" aria-label="Suggested turns">' +
             Forge.suggestions(w)
-              .map((c, i) => btn(c[0], "choice", i))
+              .map((c, i) =>
+                w.enemy && w.hp && c[1] === "strike"
+                  ? btn("Actions", "moves", "", true)
+                  : btn(c[0], "choice", i),
+              )
               .join("") +
             "</div>" +
             '<form class="composer" id="compose"><div class="compose-row"><textarea name="line" required rows="1" maxlength="180" aria-label="Your turn" placeholder="Do something else, or say something…"></textarea><button class="primary">Send</button></div></form>';
@@ -1525,7 +1879,7 @@
                   "</small><p>" +
                   esc(n.job) +
                   " at " +
-                  esc(t.places[n.place]) +
+                  esc(Forge.placesOf(w)[n.place]) +
                   ".</p><p>Goal · " +
                   esc(n.goal) +
                   "<br>Relationship · " +
@@ -1605,10 +1959,18 @@
                 " difficulty<br>Magic · " +
                 w.magic +
                 "<br>Places · " +
-                t.places.map(esc).join(", ") +
+                [...new Set(Forge.placesOf(w))].map(esc).join(", ") +
                 "<br>Superpowers · " +
                 w.powers +
                 "</p>",
+            ) +
+            card(
+              "ChatGPT narrator",
+              '<details><summary>Use ChatGPT for this turn</summary><p>Copy the brief into a ChatGPT conversation, then paste its reply below. Only the text you choose to share leaves the game.</p><label>Scene brief<textarea id="brief" readonly rows="3">' +
+                esc(Forge.narratorBrief(w)) +
+                "</textarea></label>" +
+                btn("Copy scene brief", "copy-brief") +
+                '<form id="ai-reply"><label>ChatGPT reply<textarea name="reply" required rows="3"></textarea></label><button>Apply to this turn</button></form></details>',
             ) +
             card(
               "Tell the DM",
@@ -1624,7 +1986,15 @@
         }
         app.innerHTML =
           (tab === "Scene"
-            ? '<h1 class="scene-title">' + esc(w.title) + "</h1>"
+            ? '<div class="vista" role="img" aria-label="' +
+              esc(Forge.regions[Forge.regionAt(w)][0]) +
+              ' landscape" style="background-position:' +
+              (Forge.regionAt(w) % 3) * 50 +
+              "% " +
+              Math.floor(Forge.regionAt(w) / 3) * 25 +
+              '%"></div><h1 class="scene-title">' +
+              esc(w.title) +
+              "</h1>"
             : intro(w.genre, tab)) +
           '<div class="facts">' +
           Forge.stamp(w.time) +
@@ -1695,6 +2065,40 @@
               render();
               window.scrollTo(0, 0);
               break;
+            case "moves": {
+              const dialog = document.createElement("dialog");
+              dialog.innerHTML =
+                '<h2>Known moves</h2><div class="actions">' +
+                Forge.knownMoves(active)
+                  .map((c, i) => btn(c[0], "use-move", i))
+                  .join("") +
+                '</div><form method="dialog"><button>Back to scene</button></form>';
+              app.append(dialog);
+              dialog.addEventListener("close", () => dialog.remove(), {
+                once: true,
+              });
+              dialog.showModal();
+              break;
+            }
+            case "use-move": {
+              const c = Forge.knownMoves(active)[Number(v)];
+              if (!c) throw Error("Move unavailable.");
+              app.querySelector("dialog")?.close();
+              commit(Forge.takeTurn(active, c[0], c));
+              break;
+            }
+            case "copy-brief": {
+              const field = app.querySelector("#brief");
+              field.focus();
+              field.select();
+              if (navigator.clipboard?.writeText)
+                navigator.clipboard.writeText(field.value).then(
+                  () => note("Scene brief copied."),
+                  () => note("Select Copy for the highlighted brief."),
+                );
+              else note("Select Copy for the highlighted brief.");
+              break;
+            }
             case "choice": {
               const choice = Forge.suggestions(active)[Number(v)];
               commit(Forge.takeTurn(active, choice[0], choice));
@@ -1730,6 +2134,7 @@
         });
       });
       app.addEventListener("submit", (e) => {
+        if (e.target.method === "dialog") return;
         e.preventDefault();
         safe(() => {
           const f = e.target,
@@ -1746,6 +2151,10 @@
             commit(Forge.newWorld(draft.prompt, draft.bio, values), true);
           } else if (f.id === "compose") {
             commit(Forge.takeTurn(active, values.line));
+          } else if (f.id === "ai-reply") {
+            const next = Forge.applyNarration(active, values.reply);
+            tab = "Scene";
+            commit(next);
           } else if (f.id === "dm-note") {
             const msg = values.message.trim();
             if (!msg) throw Error("Write a note first.");
